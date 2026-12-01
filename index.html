@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>刮刮乐模拟器</title>
+<meta name="description" content="单文件网页刮刮乐模拟器：Canvas 像素刮擦九宫格彩票，4 种票价与奖级，金币经济、奖级图鉴、成就与本地存档；附概率表与 10 万张蒙特卡洛自证数据。">
+<!-- 刮刮乐模拟器 · 版本 v10.0 · 构建 2026-12-02 · 单文件 HTML，无构建、无后端、无外部依赖 -->
+<style>
+:root{
+  --bg:#0b1017; --bg2:#111823; --card:#161e2b; --card2:#1c2634; --line:#26313f;
+  --text:#e9eef6; --muted:#93a2b8; --gold:#f5c451; --gold2:#ffdf8a;
+  --green:#3ddc84; --red:#ff6b6b; --blue:#4aa8ff; --purple:#a97bff;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(1200px 600px at 50% -10%, #1b2436 0%, var(--bg) 60%) no-repeat, var(--bg);
+  color:var(--text);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  overflow-x:hidden; -webkit-text-size-adjust:100%;
+}
+.topbar{
+  position:fixed;left:0;right:0;top:0;z-index:40;height:58px;display:flex;align-items:center;gap:8px;
+  padding:0 10px;background:rgba(11,16,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+}
+.topbar .ttl{font-size:15px;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+.coin-chip{
+  margin-left:auto;display:flex;align-items:center;gap:4px;background:linear-gradient(180deg,#2a3547,#1b2432);
+  border:1px solid #3a4658;border-radius:999px;padding:6px 12px;font-weight:700;color:var(--gold2);font-size:15px;white-space:nowrap
+}
+.coin-chip small{color:var(--muted);font-weight:500;font-size:11px}
+#freeBtn{
+  min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #6b5720;cursor:pointer;
+  background:linear-gradient(180deg,#5a4818,#3b2f10);color:var(--gold2);font-size:12px;font-weight:700;white-space:nowrap
+}
+#freeBtn:disabled{opacity:.55;cursor:default}
+main{max-width:560px;margin:0 auto;padding:70px 10px 96px}
+.view{display:none}
+.view.on{display:block}
+.sec-title{font-size:15px;font-weight:700;margin:14px 2px 8px;display:flex;align-items:center;gap:8px}
+.sec-title span.pill{font-size:11px;color:var(--muted);font-weight:500;border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.tcard{display:flex;gap:10px;align-items:stretch;position:relative;overflow:hidden}
+.tcard .strip{width:6px;border-radius:6px;flex:0 0 6px}
+.tcard .body{flex:1 1 auto;min-width:0}
+.tcard h3{margin:0 0 2px;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tcard h3 em{font-style:normal;font-size:11px;color:#0b1017;background:var(--gold);border-radius:6px;padding:1px 6px;font-weight:700}
+.tcard .meta{color:var(--muted);font-size:12px;margin:2px 0 6px}
+.tcard .price{color:var(--gold2);font-weight:700}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn{
+  min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);
+  font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1 1 auto
+}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:linear-gradient(180deg,#ffd875,#e2a92c);border-color:#8a6c1c;color:#231a05}
+.btn.ghost{background:transparent}
+.btn.danger{background:linear-gradient(180deg,#3a1620,#2a1017);border-color:#6b2634;color:#ffb3b3}
+.btn.wide{flex:1 1 100%}
+.btn.small{min-height:44px;font-size:13px;padding:0 10px}
+.btn[disabled]{opacity:.5;cursor:default}
+.bar{height:8px;border-radius:999px;background:#222c3b;overflow:hidden;margin:6px 0}
+.bar > i{display:block;height:100%;background:linear-gradient(90deg,#4aa8ff,#3ddc84);border-radius:999px;transition:width .25s}
+.bar.gold > i{background:linear-gradient(90deg,#e2a92c,#ffdf8a)}
+.bar.purple > i{background:linear-gradient(90deg,#7a4fff,#c9a6ff)}
+.barrow{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13px}
+.kv b{font-weight:700;color:var(--gold2)}
+.mini{font-size:11px;color:var(--muted)}
+.tierlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin-top:6px}
+.tier{border:1px dashed var(--line);border-radius:10px;padding:6px 8px;font-size:12px;background:#131a25;color:var(--muted)}
+.tier.got{border-style:solid;border-color:#6b5720;background:linear-gradient(180deg,#2c2513,#1d1810);color:var(--gold2)}
+.tier b{display:block;font-size:13px}
+.ach{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}
+.ach:last-child{border-bottom:0}
+.ach .ic{width:30px;height:30px;flex:0 0 30px;border-radius:9px;background:#202a38;display:flex;align-items:center;justify-content:center;font-size:15px}
+.ach.done .ic{background:linear-gradient(180deg,#5a4818,#3b2f10);border:1px solid #6b5720}
+.ach .txt{flex:1 1 auto;min-width:0}
+.ach .txt .nm{font-size:13px;font-weight:700}
+.ach.done .txt .nm{color:var(--gold2)}
+.ach .txt .ds{font-size:11px;color:var(--muted);margin-bottom:2px}
+.tabbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:rgba(11,16,23,.96);
+  backdrop-filter:blur(8px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)
+}
+.tabbar button{
+  flex:1 1 0;min-height:56px;background:transparent;border:0;color:var(--muted);font-size:12px;font-weight:600;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer
+}
+.tabbar button i{font-style:normal;font-size:17px;line-height:1}
+.tabbar button.on{color:var(--gold2)}
+.overlay{position:fixed;inset:0;z-index:60;background:rgba(6,9,14,.94);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.overlay.on{display:block}
+.ovwrap{min-height:100%;max-width:560px;margin:0 auto;padding:14px 12px 24px;display:flex;flex-direction:column;gap:10px}
+.ovtop{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.ovtop h2{margin:0;font-size:16px;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovtop .mini{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovtop .rb{flex:0 0 auto}
+.ovcoin{flex:0 0 auto;display:inline-flex;align-items:baseline;gap:3px;font-size:12px;font-weight:700;line-height:1.4;
+  color:#ffe9a8;background:linear-gradient(180deg,rgba(255,209,102,.22),rgba(255,209,102,.07));
+  border:1px solid rgba(255,209,102,.45);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.ovcoin b{display:inline-block;font-size:14px;font-weight:900;color:#ffd166;letter-spacing:.2px}
+.ovcoin.short{background:linear-gradient(180deg,rgba(255,120,120,.20),rgba(255,120,120,.06));border-color:rgba(255,120,120,.55)}
+.ovcoin.short b{color:#ff8b8b}
+.ovcoin.up,.ovcoin.down{animation:coinPulse .5s ease-out}
+@keyframes coinPulse{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-2px) scale(1.07)}100%{transform:translateY(0) scale(1)}}
+.ovcoin b.roll,#coinNum.roll{animation:coinRoll .5s cubic-bezier(.2,1.2,.3,1)}
+@keyframes coinRoll{0%{transform:translateY(72%);opacity:0}55%{transform:translateY(-14%);opacity:1}100%{transform:translateY(0)}}
+@media (max-width:360px){.ovtop .mini{display:none}.ovtop h2{font-size:15px}.ovcoin{font-size:11.5px;padding:2px 7px}.ovcoin b{font-size:13px}}
+.ovtop h2{margin:0;font-size:16px;flex:1 1 auto}
+.ticket{background:linear-gradient(180deg,#fdf6e3,#f2e6c8);border-radius:16px;padding:12px;color:#2a2208;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.ticket .thead{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.ticket .thead .nm{font-size:17px;font-weight:800;letter-spacing:1px}
+.ticket .thead .pp{margin-left:auto;font-size:12px;font-weight:700;background:#2a2208;color:#ffdf8a;border-radius:999px;padding:2px 9px}
+.ticket .thead .sub{font-size:11px;color:#6b5c2a}
+.tkgrid{position:relative;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:5px;background:#e7d9b4;border-radius:12px;padding:5px}
+.cell{background:#fffdf6;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#1b1b1b;text-align:center;overflow:hidden;word-break:break-all;line-height:1.1}
+.cell.win{background:linear-gradient(180deg,#fff3c9,#ffe28e);color:#8a1f1f;box-shadow:inset 0 0 0 2px #d8a11f}
+.cell.lose{color:#9a927f;font-weight:600}
+#tkCanvas{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;touch-action:none;cursor:crosshair}
+.ticket .tfoot{font-size:11px;color:#6b5c2a;text-align:center;margin-top:8px}
+.resbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
+.resbox .big{font-size:34px;font-weight:800;letter-spacing:1px;margin:4px 0}
+.resbox .big.win{color:var(--gold2)}
+.resbox .big.lose{color:var(--muted)}
+.rules p{margin:6px 0}
+.rules h4{margin:12px 0 4px;font-size:14px}
+table.pt{width:100%;border-collapse:collapse;font-size:12px}
+table.pt th,table.pt td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:right}
+table.pt th:first-child,table.pt td:first-child{text-align:left}
+table.pt th{color:var(--muted);font-weight:600}
+table.pt tr.tot td{font-weight:800;color:var(--gold2)}
+.hint{font-size:11px;color:var(--muted);margin-top:4px}
+.toast{
+  position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:80;background:rgba(20,28,40,.96);
+  border:1px solid var(--line);border-radius:12px;padding:9px 14px;font-size:13px;opacity:0;transition:opacity .2s;
+  pointer-events:none;max-width:88vw;text-align:center
+}
+.toast.on{opacity:1}
+.hidden{display:none !important}
+
+/* ---------- 三段动画：1 刮擦碎屑 2 揭晓光扫+翻格 3 中奖金币彩带 ---------- */
+.ticket{position:relative}
+#fxCanvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:6;border-radius:16px}
+.ticket .sweep{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden;border-radius:16px}
+.ticket .sweep i{position:absolute;top:-30%;left:-46%;width:38%;height:170%;transform:rotate(14deg);
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.9),rgba(255,236,170,.95),rgba(255,255,255,0));
+  filter:blur(2px);animation:sweepGo .78s cubic-bezier(.4,0,.6,1) forwards}
+@keyframes sweepGo{from{left:-46%}to{left:112%}}
+.tkgrid.revealing .cell{animation:cellFlip .54s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes cellFlip{0%{transform:rotateY(88deg) scale(.7);opacity:.12;filter:brightness(1.7)}
+  60%{transform:rotateY(0) scale(1.07);opacity:1}100%{transform:rotateY(0) scale(1)}}
+.ticket.shake{animation:tkShake .5s ease-in-out}
+@keyframes tkShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}50%{transform:translateX(3px)}75%{transform:translateX(-2px)}}
+.resbox .big.pop{animation:numPop 1.5s cubic-bezier(.2,1.4,.3,1) both}
+@keyframes numPop{0%{transform:scale(.4);opacity:.25}35%{transform:scale(1.42)}55%{transform:scale(1.02)}
+  70%{transform:scale(1.14)}100%{transform:scale(1)}}
+.resbox.jackpot{border-color:#d8a11f;box-shadow:0 0 0 1px rgba(216,161,31,.55),0 0 28px rgba(255,206,84,.28)}
+
+/* ---------- v8 八档主题 ---------- */
+.tcard{border-top:3px solid var(--t-main)}
+.tcard .strip{background:linear-gradient(180deg,var(--t-sub),var(--t-main))}
+.tcard h3 .rb,.ticket .thead .rb,#scrRank.rb{font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.3px;border-radius:999px;
+  padding:1px 8px;background:linear-gradient(180deg,var(--t-sub),var(--t-main));color:#1a1206;border:1px solid rgba(0,0,0,.22);white-space:nowrap}
+.tcard .btn.buy{background:linear-gradient(180deg,var(--t-sub),var(--t-main));border-color:var(--t-main);color:#1a1206;font-weight:800}
+.ticket{border:2px solid var(--t-main);box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 1px var(--t-glow),0 0 20px var(--t-glow)}
+.ticket.pat-plain{background:linear-gradient(180deg,#fdf6e3,#f2e6c8)}
+.ticket.pat-diag{background:linear-gradient(180deg,#fdf7ea,#f2e5cd),repeating-linear-gradient(45deg,rgba(120,90,50,.09) 0 6px,transparent 6px 15px)}
+.ticket.pat-grid{background:linear-gradient(180deg,#f7fafd,#e9f1f8),repeating-linear-gradient(0deg,rgba(60,90,120,.09) 0 1px,transparent 1px 13px),repeating-linear-gradient(90deg,rgba(60,90,120,.09) 0 1px,transparent 1px 13px)}
+.ticket.pat-dots{background:linear-gradient(180deg,#fff9e6,#f8ecc6),radial-gradient(rgba(184,134,43,.20) 1.5px,transparent 1.7px);background-size:auto,14px 14px}
+.ticket.pat-rays{background:linear-gradient(180deg,#fffaea,#f7e9c4),repeating-conic-gradient(from 0deg at 50% 42%,rgba(200,149,44,.12) 0deg 9deg,transparent 9deg 18deg)}
+.ticket.pat-diag2{background:linear-gradient(180deg,#f8f2ff,#eee2ff),repeating-linear-gradient(135deg,rgba(123,79,208,.12) 0 8px,transparent 8px 18px)}
+.ticket.pat-crystal{background:linear-gradient(180deg,#f6fcff,#e2f3fd),repeating-linear-gradient(60deg,rgba(47,159,208,.13) 0 10px,transparent 10px 22px),repeating-linear-gradient(-60deg,rgba(47,159,208,.10) 0 10px,transparent 10px 22px)}
+.ticket.pat-jade{background:linear-gradient(180deg,#f3fbf7,#dcf2e8),repeating-radial-gradient(circle at 0 0,rgba(22,145,107,.13) 0 7px,transparent 7px 16px)}
+.ticket.pat-seal{background:linear-gradient(180deg,#fff6f2,#fae1d7),repeating-linear-gradient(90deg,rgba(216,67,21,.11) 0 3px,transparent 3px 12px),repeating-linear-gradient(0deg,rgba(216,67,21,.09) 0 3px,transparent 3px 12px)}
+.ticket.pat-rose{background:linear-gradient(180deg,#fff4f8,#f9dce8),radial-gradient(rgba(194,24,91,.17) 1.6px,transparent 1.8px);background-size:auto,12px 18px}
+.ticket.pat-indigo{background:linear-gradient(180deg,#f5f6ff,#e0e5fb),repeating-linear-gradient(30deg,rgba(68,87,201,.13) 0 6px,transparent 6px 14px),repeating-linear-gradient(-30deg,rgba(68,87,201,.09) 0 6px,transparent 6px 14px)}
+.ticket.pat-cosmos{background:linear-gradient(180deg,#f5f9ff,#e2ecfb),radial-gradient(rgba(31,42,68,.22) 1.3px,transparent 1.5px),repeating-linear-gradient(115deg,rgba(120,170,255,.13) 0 10px,transparent 10px 26px);background-size:auto,15px 15px,auto}
+.ticket .thead .pp{background:var(--t-main);color:#fff8e6}
+#ovScratch .resbox{border:2px solid var(--t-main);box-shadow:0 0 0 1px var(--t-glow),0 0 26px var(--t-glow)}
+#ovScratch .resbox.winbox{background:linear-gradient(180deg,#121820,#0c1015)}
+#ovScratch .resbox .ttl{font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--t-sub)}
+#ovScratch .resbox.winbox .big{color:var(--t-sub);text-shadow:0 0 18px var(--t-glow);font-weight:900;font-size:38px}
+#ovScratch .resbox .resline{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.5}
+#ovScratch .resbox .btn.primary{background:linear-gradient(180deg,var(--t-sub),var(--t-main));border-color:var(--t-main);color:#171008;font-weight:800}
+#ovScratch .resbox .bar i{background:linear-gradient(90deg,var(--t-main),var(--t-sub))}
+#ovScratch .resbox.losebox{border-style:dashed;border-color:#39465a;background:linear-gradient(180deg,#0f141b,#0b0f14);box-shadow:none}
+#ovScratch .resbox.losebox .ttl{color:#7c8798}
+#ovScratch .resbox.losebox .big{font-size:26px;color:#8b95a3;text-shadow:none;font-weight:700;letter-spacing:2px}
+#ovScratch .resbox.losebox .bar i{background:linear-gradient(90deg,#39465a,#59677c)}
+#ovScratch .resbox.losebox .btn.primary{background:linear-gradient(180deg,#2b3441,#1d242e);border-color:#3a4658;color:#cfd8e3}
+@media (max-width:330px){
+  .topbar .ttl{font-size:13px}
+  .coin-chip{font-size:14px;padding:5px 9px}
+  #freeBtn{font-size:11px;padding:0 9px}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="ttl">刮刮乐</div>
+  <div class="coin-chip"><span>金币</span><span id="coinNum">10</span></div>
+  <button id="freeBtn">免费领 30 金币</button>
+</div>
+
+<main>
+  <section class="view on" id="view-shop">
+    <div class="sec-title">选一张票 <span class="pill" id="shopHint">初始 10 金币</span></div>
+    <div id="shopList"></div>
+    <div class="card">
+      <div class="barrow"><span>今日手感</span><span id="luckTxt">—</span></div>
+      <div class="bar gold"><i id="luckBar" style="width:0%"></i></div>
+      <div class="mini">手感只作展示：每张票的九格金额都是独立随机，前一张的结果不会影响下一张。</div>
+    </div>
+  </section>
+
+  <section class="view" id="view-book">
+    <div class="sec-title">金额区间图鉴 <span class="pill" id="bookPct">0%</span></div>
+    <div class="card">
+      <div class="barrow"><span>全部金额区间收集进度</span><span id="bookAll">0 / 0</span></div>
+      <div class="bar purple"><i id="bookAllBar" style="width:0%"></i></div>
+      <div class="mini">每张票中过一次该金额区间就算收集到，次数会一直累加；区间按票面封顶等比划分，越高的区间越罕见。</div>
+    </div>
+    <div id="bookList"></div>
+  </section>
+
+  <section class="view" id="view-stats">
+    <div class="sec-title">数据与成就 <span class="pill" id="achPct">0%</span></div>
+    <div class="card">
+      <div class="kv">
+        <span>累计刮票</span><b id="stTickets">0 张</b>
+        <span>累计投入</span><b id="stSpent">0 金币</b>
+        <span>累计中奖</span><b id="stWon">0 金币</b>
+        <span>当前净盈亏</span><b id="stNet">0 金币</b>
+        <span>最大单张中奖</span><b id="stMax">0 金币</b>
+        <span>当前连续不中</span><b id="stStreak">0 张</b>
+        <span>历史最长连续不中</span><b id="stBest">0 张</b>
+        <span>整体返奖率</span><b id="stRtp">—</b>
+      </div>
+      <div class="bar"><i id="stRtpBar" style="width:0%"></i></div>
+      <div class="mini">返奖率 = 累计中奖 ÷ 累计投入，样本越多越接近票面设定值。</div>
+    </div>
+    <div class="card">
+      <div class="sec-title" style="margin-top:0">各票种战绩</div>
+      <div id="stTypes"></div>
+    </div>
+    <div class="card">
+      <div class="sec-title" style="margin-top:0">成就 <span class="pill" id="achCnt">0 / 0</span></div>
+      <div id="achList"></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-rules">
+    <div class="sec-title">玩法与概率 <span class="pill">刮奖规则</span></div>
+    <div class="card rules">
+      <h4>怎么玩</h4>
+      <p>1. 在「选票」里花金币买一张票，票面价就是一次投入。</p>
+      <p>2. 用手指或鼠标刮开票面的灰色涂层，刮开面积达到 60% 会自动整张揭晓；也可以按「一键刮开」，但不推荐，刮的过程才是乐趣。</p>
+      <p>3. 揭晓后按票面金额直接结算，中奖金币立刻到账，然后可以再买下一张。</p>
+      <h4>中奖规则（九宫格金额相加）</h4>
+      <p>票面是 3×3 共 9 个格子，每格刮开是一个整数金币金额，或者「谢谢惠顾」（等于 0）。</p>
+      <p>每格金额在 0 到该票「封顶 ÷ 9」之间随机，九格各自独立，钱越小的格子越常见，越接近满格的格子越罕见。</p>
+      <p>中奖金额 = 九格之和，最高不超过该票的封顶金额；九格全是谢谢惠顾就是没中。</p>
+      <p>所以中奖金额是连续的：2 元票可能中 5 元，也可能中 15 元，运气好能顶到 50 元；不会出现固定的几个档位。</p>
+      <p>票价越高，封顶越高，中奖率越低：50%、45%、40%、35%、30%、25%、20%、15%、14%、13%、12%、11%、10% 依次对应 13 张票。</p>
+      <h4>金币</h4>
+      <p>初始 10 金币。金币不足时，顶部「免费领 30 金币」按钮可用，冷却 10 分钟，按钮上会显示倒计时。</p>
+      <p>初始 10 金币只够买最便宜的几张票：5 张 2 元票，或 2+3+5 三张，或 2 张 5 元票，或 1 张 10 元票；20 元以上的票一开始买不起。</p>
+      <p>不靠中奖、只靠领币攒钱的话：从 0 金币攒到 20（最便宜的大票）要等 10 分钟；从初始 10 金币出发，点一次领取就有 20 金币（第一次领取随时可用），攒到 30 / 50 / 100 金币分别约 10 / 30 / 80 分钟，越贵的票前期节奏越慢。</p>
+      <h4>长期目标</h4>
+      <p>金额区间图鉴（每张票 6 个区间）、累计刮票、累计中奖、最大单张中奖、连续不中、各票种战绩，都会一直记录，进度条在「图鉴」和「数据」里。</p>
+    </div>
+    <div id="rulesTable"></div>
+    <div class="card" id="aboutCard" style="padding:0">
+      <div class="btnrow" style="margin:0"><button class="btn primary" id="joinBtn">加入交流群</button></div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <button data-tab="shop" class="on"><i>🎫</i>选票</button>
+  <button data-tab="book"><i>📖</i>图鉴</button>
+  <button data-tab="stats"><i>📊</i>数据</button>
+  <button data-tab="rules"><i>❓</i>玩法</button>
+</nav>
+
+<div class="overlay" id="ovScratch">
+  <div class="ovwrap">
+    <div class="ovtop">
+      <h2 id="scrName">幸运星</h2>
+      <span class="mini" id="scrMeta">2 金币 / 张</span>
+      <span class="rb" id="scrRank">青铜</span>
+      <span class="ovcoin" id="ovCoin"><span>金币</span><b id="ovCoinNum">10</b></span>
+      <button class="btn small ghost" id="scrExit" style="flex:0 0 auto">返回</button>
+    </div>
+    <div class="ticket">
+      <div class="thead">
+        <span class="nm" id="tkNm">幸运星</span>
+        <span class="rb" id="tkRank">青铜</span>
+        <span class="sub" id="tkSub">2 元票</span>
+        <span class="pp" id="tkMax">最高 50</span>
+      </div>
+      <div class="tkgrid" id="tkGrid"></div>
+      <div class="tfoot" id="tkFoot">九格金额相加即中奖金额 · 刮开 60% 自动揭晓</div>
+    </div>
+    <div class="card">
+      <div class="barrow"><span>刮开进度</span><span id="scrPct">0%</span></div>
+      <div class="bar"><i id="scrBar" style="width:0%"></i></div>
+      <div class="btnrow">
+        <button class="btn ghost" id="scrAll">一键刮开（不推荐）</button>
+      </div>
+    </div>
+    <div id="scrResult" class="hidden">
+      <div class="resbox" id="resBox">
+        <div class="ttl" id="resTitle">本张结果</div>
+        <div class="big" id="resBig">—</div>
+        <div class="resline" id="resDesc">—</div>
+        <div class="bar gold"><i id="resBar" style="width:0%"></i></div>
+        <div class="btnrow">
+          <button class="btn primary" id="resAgain">再买一张</button>
+          <button class="btn ghost" id="resBack">回选票页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+/* ============================================================
+   刮刮乐模拟器 · v10.0 · 2026-12-02
+   单文件 HTML：无构建、无后端、无外部依赖，可直接放 GitHub Pages
+   版本号只写在这里，屏幕上不显示任何版本文字；换版用 ?v=10 之类参数确认
+   v2：8 张票，中奖金额改为九格金额相加的连续值，返奖率校准到 100%
+   v7：把刮开/揭晓/中奖做成三段明显不同的动画（刮擦碎屑 → 光扫+逐格翻开 → 金币彩带）
+   v8：八档面值各有主题色与视觉等级（青铜/白银/黄金/紫金/钻石），票面底纹、徽章、结果面板与按钮都跟随本档主题；面板信息层级重排，不中奖用独立样式
+   v9：刮奖页顶部常驻当前金币余额（买票扣币/中奖入账/领币到账实时滚动跳动，余额不足本档票价时变红），320 宽不挤掉返回按钮
+   ============================================================ */
+(function(){
+'use strict';
+
+var START_COINS = 10, FREE_COINS = 30, FREE_CD = 10*60*1000, AUTO_REVEAL = 0.60;
+
+/* ---------- 13 张票 ----------
+   price 票价 / cap 封顶 / win 中奖率 / m 每格上限 = ceil(cap/9) / alpha 幂律指数
+   每格金额分布：P(格=0) = q = (1-中奖率)^(1/9)；非零时 P(格=v) ∝ v^(-alpha)，v ∈ [1,m]
+   alpha 由「九格期望和 = 票价」解出，因此每张票期望返奖率都正好 100%
+   bands 为金额区间图鉴用的 6 个区间（含封顶）
+   th 为各档自己的视觉主题：rank 视觉等级名 / main 主色 / sub 亮色 / glow 光效 / pat 票面底纹 / stars 等级星数
+   视觉等级：2 与 3 金币=青铜（3 金币带斜纹），5 与 10 金币=白银，20=黄金·素、30=黄金·辉，50=紫金，100=钻石，
+             200=翡翠、300=朱砂、500=玫金、1000=靛海、10000=星河（stars 超过 6 时徽章写成「★7」这样的紧凑写法）
+   （2026-12-02 v10 新增 200/300/500/1000/10000 五档：中奖率 14%/13%/12%/11%/10%，封顶 20 万/30 万/50 万/100 万/1000 万，
+     每档 alpha 同样由「九格期望和 = 票价」解出，期望返奖率仍为 100%） */
+var TICKETS = [
+  {id:'t1', name:'幸运星',   tag:'入门', price:2,   cap:50,     win:0.50, m:6,     alpha:0.4795, color:'#8a6a4c',
+   th:{key:'bronze1', rank:'青铜·素', main:'#8a6a4c', sub:'#cbb193', glow:'rgba(160,120,80,.35)', pat:'plain', stars:1},
+   bands:[[1,4],[5,9],[10,19],[20,29],[30,39],[40,50]]},
+  {id:'t2', name:'小确幸',   tag:'小奖', price:3,   cap:100,    win:0.45, m:12,    alpha:0.5096, color:'#9b7440',
+   th:{key:'bronze2', rank:'青铜·纹', main:'#9b7440', sub:'#e0c295', glow:'rgba(170,130,70,.45)', pat:'diag', stars:2},
+   bands:[[1,4],[5,9],[10,24],[25,49],[50,74],[75,100]]},
+  {id:'t3', name:'五福临门', tag:'热销', price:5,   cap:200,    win:0.40, m:23,    alpha:0.3546, color:'#7f8b99',
+   th:{key:'silver1', rank:'白银·素', main:'#7f8b99', sub:'#dde6ef', glow:'rgba(160,180,200,.40)', pat:'plain', stars:2},
+   bands:[[1,9],[10,24],[25,49],[50,99],[100,149],[150,200]]},
+  {id:'t4', name:'金光大道', tag:'进阶', price:10,  cap:500,    win:0.35, m:56,    alpha:0.3247, color:'#8fa6bd',
+   th:{key:'silver2', rank:'白银·辉', main:'#8fa6bd', sub:'#eef6ff', glow:'rgba(170,200,230,.55)', pat:'grid', stars:3},
+   bands:[[1,9],[10,49],[50,99],[100,249],[250,399],[400,500]]},
+  {id:'t5', name:'黄金地带', tag:'大奖', price:20,  cap:2000,   win:0.30, m:223,   alpha:0.7532, color:'#b8862b',
+   th:{key:'gold1', rank:'黄金·素', main:'#b8862b', sub:'#ffd875', glow:'rgba(255,208,90,.45)', pat:'dots', stars:3},
+   bands:[[1,19],[20,49],[50,149],[150,499],[500,999],[1000,2000]]},
+  {id:'t6', name:'钻石风暴', tag:'稀有', price:30,  cap:5000,   win:0.25, m:556,   alpha:0.8791, color:'#c8952c',
+   th:{key:'gold2', rank:'黄金·辉', main:'#c8952c', sub:'#ffe6a0', glow:'rgba(255,220,120,.60)', pat:'rays', stars:4},
+   bands:[[1,19],[20,99],[100,299],[300,999],[1000,2999],[3000,5000]]},
+  {id:'t7', name:'至尊彩',   tag:'顶级', price:50,  cap:20000,  win:0.20, m:2223,  alpha:1.0517, color:'#7b4fd0',
+   th:{key:'purple', rank:'紫金', main:'#7b4fd0', sub:'#dcc6ff', glow:'rgba(160,110,255,.60)', pat:'diag2', stars:5},
+   bands:[[1,49],[50,199],[200,999],[1000,4999],[5000,9999],[10000,20000]]},
+  {id:'t8', name:'传奇十万', tag:'传说', price:100, cap:100000, win:0.15, m:11112, alpha:1.1348, color:'#2f9fd0',
+   th:{key:'diamond', rank:'钻石', main:'#2f9fd0', sub:'#d2f3ff', glow:'rgba(90,200,255,.70)', pat:'crystal', stars:6},
+   bands:[[1,9],[10,49],[50,199],[200,999],[1000,9999],[10000,100000]]},
+  {id:'t9',  name:'翡翠秘境', tag:'珍藏', price:200,  cap:200000,   win:0.14, m:22223,   alpha:1.0965, color:'#16916b',
+   th:{key:'jade', rank:'翡翠', main:'#16916b', sub:'#9ff0c8', glow:'rgba(60,220,150,.55)', pat:'jade', stars:7},
+   bands:[[1,19],[20,99],[100,999],[1000,9999],[10000,49999],[50000,200000]]},
+  {id:'t10', name:'朱砂宝卷', tag:'稀世', price:300,  cap:300000,   win:0.13, m:33334,   alpha:1.0697, color:'#d84315',
+   th:{key:'seal', rank:'朱砂', main:'#d84315', sub:'#ffc4a3', glow:'rgba(255,110,70,.55)', pat:'seal', stars:8},
+   bands:[[1,29],[30,149],[150,1499],[1500,14999],[15000,74999],[75000,300000]]},
+  {id:'t11', name:'玫金盛宴', tag:'秘宝', price:500,  cap:500000,   win:0.12, m:55556,   alpha:1.0412, color:'#c2185b',
+   th:{key:'rose', rank:'玫金', main:'#c2185b', sub:'#ffb3d1', glow:'rgba(255,90,160,.60)', pat:'rose', stars:9},
+   bands:[[1,49],[50,249],[250,2499],[2500,24999],[25000,99999],[100000,500000]]},
+  {id:'t12', name:'靛海千金', tag:'至宝', price:1000, cap:1000000,  win:0.11, m:111112,  alpha:1.0104, color:'#4457c9',
+   th:{key:'indigo', rank:'靛海', main:'#4457c9', sub:'#c5ccff', glow:'rgba(110,130,255,.60)', pat:'indigo', stars:10},
+   bands:[[1,99],[100,499],[500,4999],[5000,49999],[50000,199999],[200000,1000000]]},
+  {id:'t13', name:'星河万金', tag:'神话', price:10000, cap:10000000, win:0.10, m:1111112, alpha:0.9630, color:'#dfe9f7',
+   th:{key:'cosmos', rank:'星河', main:'#dfe9f7', sub:'#7fd1ff', glow:'rgba(150,200,255,.70)', pat:'cosmos', stars:11},
+   bands:[[1,999],[1000,4999],[5000,49999],[50000,499999],[500000,1999999],[2000000,10000000]]}
+];
+
+/* 20 万张蒙特卡洛实测（构建时跑出，用于玩法页展示各区间命中率与巧合算） */
+var DIST_STATS = {"t1":{"win":0.50251,"avgWin":3.9785,"rtp":0.999615,"bands":[0.310645,0.17073,0.02111,2.5e-05,0,0],"cap":0,"n":200000},"t2":{"win":0.449335,"avgWin":6.6773,"rtp":1.000119,"bands":[0.18215,0.14722,0.118295,0.00167,0,0],"cap":0,"n":200000},"t3":{"win":0.400475,"avgWin":12.4848,"rtp":0.999969,"bands":[0.17342,0.195775,0.030575,0.000705,0,0],"cap":0,"n":200000},"t4":{"win":0.34955,"avgWin":28.6075,"rtp":0.999976,"bands":[0.07909,0.212285,0.055895,0.00228,0,0],"cap":0,"n":200000},"t5":{"win":0.29917,"avgWin":66.8553,"rtp":1.000054,"bands":[0.110785,0.05365,0.0873,0.04743,5e-06,0],"cap":0,"n":200000},"t6":{"win":0.249835,"avgWin":120.0672,"rtp":0.9999,"bands":[0.094375,0.06421,0.053735,0.03742,9.5e-05,0],"cap":0,"n":200000},"t7":{"win":0.201465,"avgWin":248.1473,"rtp":0.99986,"bands":[0.11472,0.03332,0.036015,0.01741,0,0],"cap":0,"n":200000},"t8":{"win":0.14964,"avgWin":668.1984,"rtp":0.999892,"bands":[0.0609,0.02761,0.019875,0.01895,0.021415,0.00089],"cap":0,"n":200000},"t9":{"win":0.1393,"avgWin":1439.3728,"rtp":0.999896,"bands":[0.060175,0.02251,0.02727,0.02253,0.006815,0],"cap":0,"n":200000},"t10":{"win":0.13098,"avgWin":2321.8985,"rtp":0.999976,"bands":[0.05638,0.019885,0.0257,0.021885,0.00713,0],"cap":0,"n":200000},"t11":{"win":0.120385,"avgWin":4215.8293,"rtp":1.000061,"bands":[0.051925,0.017125,0.02284,0.02138,0.007115,0],"cap":0,"n":200000},"t12":{"win":0.11235,"avgWin":9164.5604,"rtp":0.999881,"bands":[0.047715,0.01496,0.02098,0.02127,0.007425,0],"cap":0,"n":200000},"t13":{"win":0.099785,"avgWin":99430.6801,"rtp":1.000039,"bands":[0.04415,0.01118,0.017375,0.019935,0.007145,0],"cap":0,"n":200000}};
+var CDFS = {};
+function cellCdf(t){
+  if(CDFS[t.id]) return CDFS[t.id];
+  var m = t.m, w = 0, arr = new Float64Array(m), i;
+  for(i=1;i<=m;i++) w += Math.pow(i, -t.alpha);
+  var acc = 0;
+  for(i=1;i<=m;i++){ acc += Math.pow(i, -t.alpha) / w; arr[i-1] = acc; }
+  arr[m-1] = 1;
+  CDFS[t.id] = arr;
+  return arr;
+}
+function cellZeroProb(t){ return Math.pow(1 - t.win, 1/9); }
+function drawCell(t){
+  if(Math.random() < cellZeroProb(t)) return 0;
+  var cdf = cellCdf(t), lo = 0, hi = cdf.length - 1, u = Math.random();
+  while(lo < hi){ var mid = (lo + hi) >> 1; if(u < cdf[mid]) hi = mid; else lo = mid + 1; }
+  return lo + 1;
+}
+function newTicket(t){
+  var cells = new Array(9), sum = 0, i;
+  for(i=0;i<9;i++){ cells[i] = drawCell(t); sum += cells[i]; }
+  if(sum > t.cap) sum = t.cap;
+  return { type:t.id, cells:cells, prize:sum, at:Date.now() };
+}
+function bandOf(t, amount){
+  if(amount <= 0) return -1;
+  for(var i=0;i<t.bands.length;i++) if(amount >= t.bands[i][0] && amount <= t.bands[i][1]) return i;
+  return t.bands.length - 1;
+}
+function bandLabel(t, i){ return t.bands[i][0] + '–' + t.bands[i][1]; }
+function evOf(t){ return t.price; }                       /* 校准到 100% */
+function winRateOf(t){ return t.win; }
+function avgWinOf(t){ return t.price / t.win; }
+function starsOf(n){ if(n > 6) return '★' + n; var s = ''; for(var i=0;i<n;i++) s += '★'; return s; }
+var PAT_TXT = { plain:'素面', diag:'斜纹', grid:'格纹', dots:'金点', rays:'放射光', diag2:'紫纹', crystal:'菱晶', jade:'玉纹', seal:'印纹', rose:'花点', indigo:'织纹', cosmos:'星点' };
+function tierThemeTxt(t){ return t.th.main + ' 主色 · ' + (PAT_TXT[t.th.pat] || '素面') + ' 底纹 · 中奖面板跟随本档主题'; }
+function fmt(n){
+  n = Math.round(n*100)/100;
+  if(Math.abs(n) >= 1e9) return n.toExponential(2);
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function pct(x, d){ return (x*100).toFixed(d===undefined?1:d) + '%'; }
+function probTxt(x){
+  if(x <= 0) return '0%';
+  if(x >= 0.001) return (x*100).toFixed(2) + '%';
+  if(x >= 1e-6) return (x*100).toFixed(4) + '%';
+  return (x*100).toExponential(1) + '%';
+}
+function onceTxt(x){
+  if(x <= 0) return '—';
+  if(x >= 0.001) return '约 ' + fmt(Math.round(1/x)) + ' 张一次';
+  if(1/x <= 1e12) return '约 ' + fmt(Math.round(1/x)) + ' 张一次';
+  return '概率极低';
+}
+
+/* ---------- 存档 ---------- */
+var KEY = 'scratch.v2';
+function blank(){
+  return { v:3, coins:START_COINS, lastFree:0, pending:null,
+    stats:{ tickets:0, spent:0, won:0, maxWin:0, streak:0, bestStreak:0, byType:{}, bands:{} } };
+}
+var S = blank();
+function load(){
+  try{
+    var raw = localStorage.getItem(KEY);
+    if(!raw) return;
+    var d = JSON.parse(raw);
+    if(!d || typeof d !== 'object') return;
+    S = blank();
+    if(typeof d.coins === 'number' && isFinite(d.coins)) S.coins = Math.max(0, d.coins);
+    if(typeof d.lastFree === 'number') S.lastFree = d.lastFree;
+    if(d.pending && d.pending.cells instanceof Array && d.pending.cells.length === 9) S.pending = d.pending;
+    var st = d.stats || {}, b = blank().stats;
+    ['tickets','spent','won','maxWin','streak','bestStreak'].forEach(function(k){
+      if(typeof st[k] === 'number' && isFinite(st[k])) b[k] = st[k];
+    });
+    if(st.byType && typeof st.byType === 'object') b.byType = st.byType;
+    if(st.bands && typeof st.bands === 'object') b.bands = st.bands;
+    S.stats = b;
+  }catch(e){ S = blank(); }
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function typeStat(id){
+  if(!S.stats.byType[id]) S.stats.byType[id] = { count:0, spent:0, won:0, maxWin:0 };
+  return S.stats.byType[id];
+}
+function bandsOf(id){
+  if(!S.stats.bands[id]) S.stats.bands[id] = {};
+  return S.stats.bands[id];
+}
+function bandCount(id, i){ return bandsOf(id)[String(i)] || 0; }
+function collectedOf(id){
+  var t = getT(id), c = 0;
+  for(var i=0;i<t.bands.length;i++) if(bandCount(id, i) > 0) c++;
+  return c;
+}
+function allBands(){ var n=0; TICKETS.forEach(function(t){ n += t.bands.length; }); return n; }
+function allCollected(){ var n=0; TICKETS.forEach(function(t){ n += collectedOf(t.id); }); return n; }
+function fullTickets(){ var n=0; TICKETS.forEach(function(t){ if(collectedOf(t.id) === t.bands.length) n++; }); return n; }
+function touchedTickets(){ var n=0; TICKETS.forEach(function(t){ if(collectedOf(t.id) > 0) n++; }); return n; }
+function maxBandHits(){ var n=0; Object.keys(S.stats.bands).forEach(function(k){
+  var o = S.stats.bands[k]; Object.keys(o).forEach(function(b){ if(o[b] > n) n = o[b]; }); }); return n; }
+function getT(id){ for(var i=0;i<TICKETS.length;i++) if(TICKETS[i].id===id) return TICKETS[i]; return TICKETS[0]; }
+function byId(id){ return document.getElementById(id); }
+
+/* ---------- 成就 ---------- */
+var ACHS = [
+  {id:'first',  ic:'🎫', nm:'第一张票',   ds:'刮开第 1 张票',              tgt:1,      get:function(s){ return s.stats.tickets; }},
+  {id:'t10',    ic:'✋', nm:'刮出感觉',   ds:'累计刮开 10 张',             tgt:10,     get:function(s){ return s.stats.tickets; }},
+  {id:'t50',    ic:'🖐️', nm:'熟手',       ds:'累计刮开 50 张',             tgt:50,     get:function(s){ return s.stats.tickets; }},
+  {id:'t200',   ic:'🧤', nm:'老彩民',     ds:'累计刮开 200 张',            tgt:200,    get:function(s){ return s.stats.tickets; }},
+  {id:'t1000',  ic:'🏆', nm:'千张不倒',   ds:'累计刮开 1000 张',           tgt:1000,   get:function(s){ return s.stats.tickets; }},
+  {id:'sp500',  ic:'💸', nm:'投入五百',   ds:'累计投入 500 金币',          tgt:500,    get:function(s){ return s.stats.spent; }},
+  {id:'sp5000', ic:'🏦', nm:'投入五千',   ds:'累计投入 5000 金币',         tgt:5000,   get:function(s){ return s.stats.spent; }},
+  {id:'w500',   ic:'🪙', nm:'回本小赚',   ds:'累计中奖 500 金币',          tgt:500,    get:function(s){ return s.stats.won; }},
+  {id:'w5000',  ic:'💰', nm:'手气不错',   ds:'累计中奖 5000 金币',         tgt:5000,   get:function(s){ return s.stats.won; }},
+  {id:'w50000', ic:'🎉', nm:'大奖缠身',   ds:'累计中奖 50000 金币',        tgt:50000,  get:function(s){ return s.stats.won; }},
+  {id:'m100',   ic:'⭐', nm:'百元小奖',   ds:'单张中奖达到 100 金币',      tgt:100,    get:function(s){ return s.stats.maxWin; }},
+  {id:'m1000',  ic:'🌟', nm:'千元中奖',   ds:'单张中奖达到 1000 金币',     tgt:1000,   get:function(s){ return s.stats.maxWin; }},
+  {id:'m10000', ic:'💎', nm:'万元户',     ds:'单张中奖达到 10000 金币',    tgt:10000,  get:function(s){ return s.stats.maxWin; }},
+  {id:'m100000',ic:'👑', nm:'传说',       ds:'单张中奖达到 100000 金币',   tgt:100000, get:function(s){ return s.stats.maxWin; }},
+  {id:'k5',     ic:'🥲', nm:'无奖五连',   ds:'连续 5 张不中',              tgt:5,      get:function(s){ return s.stats.bestStreak; }},
+  {id:'k10',    ic:'😐', nm:'无奖十连',   ds:'连续 10 张不中',             tgt:10,     get:function(s){ return s.stats.bestStreak; }},
+  {id:'k20',    ic:'🧘', nm:'心如止水',   ds:'连续 20 张不中',             tgt:20,     get:function(s){ return s.stats.bestStreak; }},
+  {id:'touch8', ic:'🎯', nm:'八票开花',   ds:'8 张票各自至少中过一次',     tgt:8,      get:function(){ return touchedTickets(); }},
+  {id:'c3',     ic:'🏅', nm:'集齐三张',   ds:'3 张票的 6 个金额区间全收集', tgt:3,     get:function(){ return fullTickets(); }},
+  {id:'c8',     ic:'📚', nm:'图鉴全收集', ds:'收集 48 个金额区间（十三档共 78 个）', tgt:48,     get:function(){ return allCollected(); }},
+  {id:'b10',    ic:'🔁', nm:'同一区间十连', ds:'某个金额区间累计中 10 次', tgt:10,     get:function(){ return maxBandHits(); }},
+  {id:'b100',   ic:'🧱', nm:'同一区间百次', ds:'某个金额区间累计中 100 次', tgt:100,   get:function(){ return maxBandHits(); }}
+];
+
+/* ================= 渲染 ================= */
+function ds(id){
+  var d = DIST_STATS && DIST_STATS[id];
+  return d || { win:0, avgWin:0, rtp:0, bands:[], cap:0, n:0 };
+}
+var lastCoinsSeen = null, coinPulseUntil = 0;
+function syncCoinChip(){
+  var pulse = null;
+  if(lastCoinsSeen !== null && S.coins !== lastCoinsSeen) pulse = (S.coins > lastCoinsSeen) ? 'up' : 'down';
+  var num = byId('coinNum');
+  if(num){
+    num.textContent = fmt(S.coins);
+    if(pulse){
+      num.classList.remove('roll'); void num.offsetWidth; num.classList.add('roll');
+      clearTimeout(syncCoinChip._p);
+      syncCoinChip._p = setTimeout(function(){ num.classList.remove('roll'); }, 520);
+    }
+  }
+  var chip = byId('ovCoin'), onum = byId('ovCoinNum');
+  if(chip && onum){
+    onum.textContent = fmt(S.coins);
+    var short = !!(cur && S.coins < cur.t.price);
+    if(pulse){
+      coinPulseUntil = Date.now() + 520;
+      chip.className = 'ovcoin' + (short ? ' short' : '') + ' ' + pulse;
+      onum.classList.remove('roll'); void onum.offsetWidth; onum.classList.add('roll');
+      clearTimeout(syncCoinChip._c);
+      syncCoinChip._c = setTimeout(syncCoinChip, 520);
+    } else if(Date.now() >= coinPulseUntil){
+      chip.className = 'ovcoin' + (short ? ' short' : '');
+      onum.classList.remove('roll');
+    } else {
+      chip.classList.toggle('short', short);
+    }
+  }
+  lastCoinsSeen = S.coins;
+}
+function renderTop(){
+  byId('coinNum').textContent = fmt(S.coins);
+  syncCoinChip();
+  var left = S.lastFree + FREE_CD - Date.now();
+  var btn = byId('freeBtn');
+  if(left > 0){
+    btn.disabled = true;
+    var m = Math.floor(left/60000), sec = Math.floor(left%60000/1000);
+    btn.textContent = '冷却 ' + m + ':' + (sec<10?'0':'') + sec;
+  } else {
+    btn.disabled = false;
+    btn.textContent = '免费领 ' + FREE_COINS + ' 金币';
+  }
+}
+function renderShop(){
+  var html = '';
+  TICKETS.forEach(function(t){
+    var ts = typeStat(t.id), d = ds(t.id), can = S.coins >= t.price;
+    html += '<div class="card tcard rank-' + t.th.key + '" style="--t-main:' + t.th.main + ';--t-sub:' + t.th.sub + ';--t-glow:' + t.th.glow + '">'
+      + '<div class="strip"></div>'
+      + '<div class="body">'
+      + '<h3>' + t.name + ' <em>' + t.tag + '</em> <span class="rb">' + t.th.rank + ' ' + starsOf(t.th.stars) + '</span>'
+      + ' <span class="price">' + t.price + ' 金币 / 张</span></h3>'
+      + '<div class="meta">封顶 ' + fmt(t.cap) + ' 金币 · 中奖率 ' + pct(t.win,0) + ' · 平均中奖 ' + fmt(avgWinOf(t))
+      + ' 金币 · 返奖率 ' + pct(1,0) + '</div>'
+      + '<div class="bar gold"><i style="width:' + Math.round(t.win*100) + '%"></i></div>'
+      + '<div class="mini">视觉等级 ' + t.th.rank + '：' + tierThemeTxt(t) + '</div>'
+      + '<div class="mini">每格 0–' + t.m + ' 金币（' + t.m + ' = 封顶 ÷ 9）· 九格相加兑奖'
+      + ' · 已刮 ' + ts.count + ' 张 · 已中 ' + fmt(ts.won) + ' · 图鉴 ' + collectedOf(t.id) + '/' + t.bands.length
+      + '</div>'
+      + '<div class="btnrow"><button class="btn buy" data-buy="' + t.id + '"' + (can?'':' disabled') + '>'
+      + (can ? '买一张（' + t.price + ' 金币）' : '金币不足') + '</button></div>'
+      + '</div></div>';
+  });
+  byId('shopList').innerHTML = html;
+  var st = S.stats;
+  byId('shopHint').textContent = '已刮 ' + st.tickets + ' 张 · 累计中奖 ' + fmt(st.won) + ' 金币';
+  var rate = st.spent > 0 ? st.won/st.spent : 0;
+  byId('luckBar').style.width = Math.min(100, Math.round(rate*100)) + '%';
+  byId('luckTxt').textContent = st.spent > 0
+    ? ('实际返奖率 ' + pct(rate) + '（累计投入 ' + fmt(st.spent) + '）') : '还没开始刮';
+}
+
+/* ---------- 图鉴：金额区间 ---------- */
+function renderBook(){
+  var html = '';
+  TICKETS.forEach(function(t){
+    var got = collectedOf(t.id), full = got === t.bands.length, d = ds(t.id);
+    html += '<div class="card">'
+      + '<div class="barrow"><span>' + t.name + ' <em style="font-style:normal;opacity:.65">' + t.price
+      + ' 金币票 · 封顶 ' + fmt(t.cap) + '</em></span><span>' + got + ' / ' + t.bands.length
+      + (full ? ' ✓ 全收集' : '') + '</span></div>'
+      + '<div class="bar ' + (full?'purple':'') + '"><i style="width:' + Math.round(got/t.bands.length*100) + '%"></i></div>'
+      + '<div class="tiers">';
+    t.bands.forEach(function(b, i){
+      var c = bandCount(t.id, i), p = d.bands[i] || 0;
+      html += '<div class="tier' + (c>0?' got':'') + '">'
+        + '<div class="tl">' + bandLabel(t, i) + ' 金币</div>'
+        + '<div class="tr">' + (c>0 ? ('已中 ' + c + ' 次') : '未收集') + '</div>'
+        + '<div class="tp">' + (p>0 ? probTxt(p) + ' · ' + onceTxt(p) : '20 万张未出现') + '</div>'
+        + '</div>';
+    });
+    html += '</div></div>';
+  });
+  byId('bookList').innerHTML = html;
+  var all = allCollected(), tot = allBands();
+  byId('bookAll').textContent = all + ' / ' + tot;
+  byId('bookPct').textContent = Math.round(all/tot*100) + '%';
+  byId('bookAllBar').style.width = Math.round(all/tot*100) + '%';
+}
+
+/* ---------- 数据页 ---------- */
+function renderStats(){
+  var st = S.stats;
+  byId('stTickets').textContent = fmt(st.tickets) + ' 张';
+  byId('stSpent').textContent = fmt(st.spent) + ' 金币';
+  byId('stWon').textContent = fmt(st.won) + ' 金币';
+  byId('stNet').textContent = (st.won - st.spent >= 0 ? '+' : '') + fmt(st.won - st.spent) + ' 金币';
+  byId('stMax').textContent = fmt(st.maxWin) + ' 金币';
+  byId('stStreak').textContent = st.streak + ' 张';
+  byId('stBest').textContent = st.bestStreak + ' 张';
+  var rate = st.spent > 0 ? st.won/st.spent : 0;
+  byId('stRtp').textContent = st.spent > 0 ? pct(rate) : '—';
+  byId('stRtpBar').style.width = Math.min(100, Math.round(rate*100)) + '%';
+
+  var th = '';
+  TICKETS.forEach(function(t){
+    var ts = typeStat(t.id);
+    if(!ts.count && !ts.won) return;
+    var r = ts.spent > 0 ? ts.won/ts.spent : 0;
+    th += '<div class="barrow"><span>' + t.name + '（' + t.price + ' 金币）</span><span>' + ts.count + ' 张 · 返奖率 '
+      + pct(r) + '</span></div>'
+      + '<div class="bar"><i style="width:' + Math.min(100, Math.round(r*100)) + '%"></i></div>'
+      + '<div class="mini">投入 ' + fmt(ts.spent) + ' · 中奖 ' + fmt(ts.won) + ' · 最大单张 ' + fmt(ts.maxWin)
+      + ' · 图鉴 ' + collectedOf(t.id) + '/' + t.bands.length + '</div>';
+  });
+  byId('stTypes').innerHTML = th || '<div class="mini">还没刮过票。</div>';
+
+  var done = 0, ah = '';
+  ACHS.forEach(function(a){
+    var cur = a.get(S), ok = cur >= a.tgt;
+    if(ok) done++;
+    var w = Math.min(100, Math.round(cur/a.tgt*100));
+    ah += '<div class="ach' + (ok?' done':'') + '">'
+      + '<div class="aic">' + a.ic + '</div>'
+      + '<div class="abody"><div class="anm">' + a.nm + (ok?' ✓':'') + '</div>'
+      + '<div class="ads">' + a.ds + '</div>'
+      + '<div class="bar ' + (ok?'gold':'') + '"><i style="width:' + w + '%"></i></div>'
+      + '<div class="aprog">' + fmt(Math.min(cur, a.tgt)) + ' / ' + fmt(a.tgt) + '</div>'
+      + '</div></div>';
+  });
+  byId('achList').innerHTML = ah;
+  byId('achCnt').textContent = done + ' / ' + ACHS.length;
+  byId('achPct').textContent = Math.round(done/ACHS.length*100) + '%';
+}
+
+/* ---------- 玩法页表格（数据取自 20 万张仿真） ---------- */
+function renderRules(){
+  var html = '<div class="sec-title">票种与返奖率 <span class="pill">20 万张仿真</span></div>';
+  TICKETS.forEach(function(t){
+    var d = ds(t.id);
+    html += '<div class="card">'
+      + '<div class="barrow"><span>' + t.name + ' <em style="font-style:normal;opacity:.65">' + t.price
+      + ' 金币票 · 封顶 ' + fmt(t.cap) + '</em></span><span>中奖率 ' + pct(t.win,0) + '</span></div>'
+      + '<div class="kv" style="margin-top:8px">'
+      + '<span>每格范围</span><b>0 – ' + t.m + '</b>'
+      + '<span>中奖率（设定 / 实测）</span><b>' + pct(t.win,0) + ' / ' + (d.win?pct(d.win,1):'—') + '</b>'
+      + '<span>平均中奖金额</span><b>' + (d.avgWin?fmt(d.avgWin)+' 金币':'—') + '</b>'
+      + '<span>返奖率（设定 / 实测）</span><b>100% / ' + (d.rtp?pct(d.rtp,1):'—') + '</b>'
+      + '<span>平均每张净亏</span><b>' + (d.rtp?fmt(t.price - d.rtp*t.price)+' 金币':'—') + '</b>'
+      + '<span>抽中封顶概率</span><b>' + (d.cap!==undefined?probTxt(d.cap):'—') + '</b>'
+      + '</div><div class="mini" style="margin-top:8px">金额区间命中率：</div><div class="tiers">';
+    t.bands.forEach(function(b, i){
+      var p = (d.bands && d.bands[i]) || 0;
+      html += '<div class="tier"><div class="tl">' + bandLabel(t, i) + '</div>'
+        + '<div class="tr">' + probTxt(p) + '</div>'
+        + '<div class="tp">' + onceTxt(p) + '</div></div>';
+    });
+    html += '</div></div>';
+  });
+  byId('rulesTable').innerHTML = html;
+}
+function renderAll(){ renderTop(); renderShop(); renderBook(); renderStats(); renderRules(); }
+
+/* ================= 刮票浮层（Canvas 像素擦除） ================= */
+/* ---------- 三段动画引擎 ----------
+   第 1 段（刮擦）：手指划过的位置溅出灰白碎屑与刮痕粒子
+   第 2 段（揭晓）：光带扫过整张票 + 九格逐格翻开
+   第 3 段（中奖）：数字跳动放大 + 金币喷出 + 彩带飘落（只有中奖才播） */
+var fxc = null, fxx = null, fxdpr = 1, parts = [], fxRunning = false, fxSpawnAt = 0, fxOffX = 0, fxOffY = 0;
+var FX_MODE = 'scratch', fxLog = [], jackpotOn = false;
+function fxMark(ph){ FX_MODE = ph; fxLog.push({ ph:ph, t:Date.now() }); if(fxLog.length > 40) fxLog.shift(); }
+function fxInit(){
+  var tk = document.querySelector('.ticket'); if(!tk) return;
+  var old = byId('fxCanvas'); if(old) old.parentNode.removeChild(old);
+  fxc = document.createElement('canvas'); fxc.id = 'fxCanvas';
+  tk.appendChild(fxc);
+  var tr = tk.getBoundingClientRect(), gr = byId('tkGrid').getBoundingClientRect();
+  fxOffX = gr.left - tr.left; fxOffY = gr.top - tr.top;
+  fxdpr = Math.min(3, window.devicePixelRatio || 1);
+  fxc.width = Math.max(1, Math.round(tr.width*fxdpr));
+  fxc.height = Math.max(1, Math.round(tr.height*fxdpr));
+  fxx = fxc.getContext('2d');
+}
+function fxAdd(p){
+  parts.push(p);
+  if(parts.length > 460) parts.splice(0, parts.length - 460);
+  if(!fxRunning){ fxRunning = true; requestAnimationFrame(fxLoop); }
+}
+function fxDust(cssX, cssY){
+  if(!fxx) return;
+  var now = Date.now();
+  if(now - fxSpawnAt < 26) return;                 /* 节流，避免每像素都喷 */
+  fxSpawnAt = now;
+  fxMark('scratch');
+  for(var i=0;i<3;i++){
+    fxAdd({ k:'dust', x:(fxOffX+cssX+Math.random()*18-9)*fxdpr, y:(fxOffY+cssY+Math.random()*14-7)*fxdpr,
+      vx:(Math.random()*2-1)*1.5*fxdpr, vy:(Math.random()*1.6-1.0)*fxdpr, g:0.22*fxdpr,
+      s:(1.6+Math.random()*2.4)*fxdpr, life:1, dec:0.014+Math.random()*0.02,
+      rot:Math.random()*6.28, spin:(Math.random()*2-1)*0.28,
+      c:['#c6ced9','#9aa6b4','#e2e8f0','#7f8b99'][i] });
+  }
+}
+function fxSweep(){
+  var tk = document.querySelector('.ticket'); if(!tk) return;
+  var old = tk.querySelector('.sweep'); if(old && old.parentNode) old.parentNode.removeChild(old);
+  var box = document.createElement('div'); box.className = 'sweep';
+  var band = document.createElement('i'); box.appendChild(band); tk.appendChild(box);
+  setTimeout(function(){ if(box.parentNode) box.parentNode.removeChild(box); }, 820);
+}
+function fxFlip(){
+  var g = byId('tkGrid'); if(!g) return;
+  g.classList.add('revealing');
+  cellBox.forEach(function(c, i){ c.style.animationDelay = (i*55) + 'ms'; });
+  setTimeout(function(){ g.classList.remove('revealing');
+    cellBox.forEach(function(c){ c.style.animationDelay = ''; }); }, 1250);
+}
+function fxWin(prize){
+  if(!fxx) return;
+  fxMark('win');
+  var tk = document.querySelector('.ticket');
+  if(tk){ tk.classList.add('shake'); setTimeout(function(){ tk.classList.remove('shake'); }, 540); }
+  var w = fxc.width, h = fxc.height, cx = w/2, cy = h*0.55, i;
+  for(i=0;i<46;i++){
+    var a = -Math.PI/2 + (Math.random()*1.5 - 0.75), sp = (5 + Math.random()*7)*fxdpr;
+    fxAdd({ k:'coin', x:cx + (Math.random()*44-22)*fxdpr, y:cy, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp,
+      g:0.34*fxdpr, s:(2.6+Math.random()*2.6)*fxdpr, life:1, dec:0.008+Math.random()*0.006,
+      rot:Math.random()*6.28, spin:(Math.random()*2-1)*0.30, c:'#ffd166', c2:'#e2a92c' });
+  }
+  for(i=0;i<34;i++){
+    fxAdd({ k:'conf', x:Math.random()*w, y:-12*fxdpr - Math.random()*70, vx:(Math.random()*2-1)*1.1*fxdpr,
+      vy:(1.2+Math.random()*1.8)*fxdpr, g:0.035*fxdpr, s:(4+Math.random()*4)*fxdpr, life:1,
+      dec:0.006+Math.random()*0.004, rot:Math.random()*6.28, spin:(Math.random()*2-1)*0.34,
+      c:['#ffd166','#ff7b7b','#7fd4a1','#4aa8ff','#fff3c9'][i%5] });
+  }
+}
+function fxLoop(){
+  if(!fxx){ fxRunning = false; return; }
+  fxx.clearRect(0, 0, fxc.width, fxc.height);
+  var alive = 0;
+  for(var i=0;i<parts.length;i++){
+    var p = parts[i];
+    if(p.life <= 0) continue;
+    p.vy += p.g; p.x += p.vx; p.y += p.vy; p.rot += p.spin; p.life -= p.dec;
+    if(p.life <= 0) continue;
+    alive++;
+    fxx.save();
+    fxx.globalAlpha = Math.max(0, Math.min(1, p.life));
+    fxx.translate(p.x, p.y); fxx.rotate(p.rot);
+    if(p.k === 'dust'){ fxx.fillStyle = p.c; fxx.fillRect(-p.s/2, -p.s/2, p.s, p.s*0.7); }
+    else if(p.k === 'coin'){ fxx.fillStyle = p.c; fxx.beginPath(); fxx.arc(0,0,p.s,0,6.2832); fxx.fill();
+      fxx.fillStyle = p.c2; fxx.beginPath(); fxx.arc(0,0,p.s*0.55,0,6.2832); fxx.fill(); }
+    else { fxx.fillStyle = p.c; fxx.fillRect(-p.s, -p.s*0.34, p.s*2, p.s*0.68); }
+    fxx.restore();
+  }
+  parts = parts.filter(function(p){ return p.life > 0; });
+  if(alive > 0) requestAnimationFrame(fxLoop);
+  else { fxRunning = false; fxx.clearRect(0, 0, fxc.width, fxc.height); }
+}
+var FORCE_CELLS = null;
+function ticketWith(cells, t){
+  var c = cells.slice(0,9), sum = 0, i;
+  for(i=0;i<9;i++){ c[i] = c[i]|0; sum += c[i]; }
+  if(sum > t.cap) sum = t.cap;
+  return { type:t.id, cells:c, prize:sum, at:Date.now() };
+}
+function countUpTo(el, value, ms){
+  var t0 = Date.now();
+  (function step(){
+    var k = Math.min(1, (Date.now() - t0)/ms), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = '+' + fmt(Math.round(value*e)) + ' 金币';
+    if(k < 1) requestAnimationFrame(step); else el.textContent = '+' + fmt(value) + ' 金币';
+  })();
+}
+var cur = null, cnv = null, ctx = null, dpr = 1, cellBox = [];
+var scratching = false, scratchingDone = false, lastPt = null, lastRatio = 0, measureAt = 0;
+
+function gridSize(){
+  var vw = document.documentElement.clientWidth || window.innerWidth;
+  var w = byId('tkGrid').parentNode.clientWidth;
+  var size = Math.min(w - 4, vw - 56, 420);
+  return Math.max(210, Math.floor(size));
+}
+function layoutTicket(){
+  var t = cur.t, tk = cur.ticket, size = gridSize();
+  var grid = byId('tkGrid');
+  grid.style.width = size + 'px';
+  grid.style.height = size + 'px';
+  grid.innerHTML = '';
+  var cw = (size - 20) / 3;
+  cellBox = [];
+  for(var i=0;i<9;i++){
+    var v = tk.cells[i];
+    var txt = v > 0 ? fmt(v) : '谢谢惠顾';
+    var d = document.createElement('div');
+    d.className = 'cell' + (v > 0 ? ' win' : '');
+    d.textContent = txt;
+    var cjk = /[\u4e00-\u9fa5]/.test(txt);
+    var per = cjk ? 1.0 : 0.60;
+    d.style.fontSize = Math.max(9, Math.min(21, Math.floor(cw * 0.94 / Math.max(3, txt.length * per)))) + 'px';
+    grid.appendChild(d);
+    cellBox.push(d);
+  }
+  var old = byId('tkCanvas'); if(old) old.parentNode.removeChild(old);
+  cnv = document.createElement('canvas');
+  cnv.id = 'tkCanvas';
+  grid.appendChild(cnv);
+  dpr = Math.min(3, window.devicePixelRatio || 1);
+  cnv.width = Math.round(size * dpr);
+  cnv.height = Math.round(size * dpr);
+  ctx = cnv.getContext('2d', { willReadFrequently:true });
+  paintCoat();
+  bindScratch();
+  fxInit();
+}
+function paintCoat(){
+  var w = cnv.width, h = cnv.height;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, w, h);
+  var g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, '#9aa6b4'); g.addColorStop(.28, '#cfd8e3');
+  g.addColorStop(.5, '#8e9aa8'); g.addColorStop(.74, '#d7dfe9'); g.addColorStop(1, '#8b95a3');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.globalAlpha = .16; ctx.strokeStyle = '#5b6673'; ctx.lineWidth = 1.4*dpr;
+  for(var x=-h; x<w+h; x+=13*dpr){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+h,h); ctx.stroke(); }
+  ctx.restore();
+  ctx.fillStyle = 'rgba(40,50,62,.86)';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '700 ' + Math.round(17*dpr) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText('刮 开 这 里', w/2, h/2 - 12*dpr);
+  ctx.font = '600 ' + Math.round(12*dpr) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText('九格金额相加 · 刮开 60% 自动揭晓', w/2, h/2 + 14*dpr);
+}
+function posOf(e){
+  var r = cnv.getBoundingClientRect();
+  return { x:(e.clientX - r.left) * (cnv.width/r.width), y:(e.clientY - r.top) * (cnv.height/r.height) };
+}
+function eraseTo(p){
+  if(!lastPt) lastPt = p;
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.lineWidth = Math.max(16, 26*dpr);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(lastPt.x, lastPt.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+  ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(8, 13*dpr), 0, 6.2832); ctx.fill();
+  lastPt = p;
+  /* 第 1 段动画：刮擦碎屑 */
+  fxDust(p.x/dpr, p.y/dpr);
+}
+function bindScratch(){
+  cnv.addEventListener('pointerdown', function(e){
+    if(scratchingDone) return;
+    scratching = true; lastPt = null;
+    try{ if(cnv.setPointerCapture && e.pointerId != null) cnv.setPointerCapture(e.pointerId); }catch(err){}
+    eraseTo(posOf(e)); e.preventDefault(); progress(true);
+  });
+  cnv.addEventListener('pointermove', function(e){
+    if(!scratching || scratchingDone) return;
+    eraseTo(posOf(e)); e.preventDefault(); progress(false);
+  });
+  var up = function(){ scratching = false; lastPt = null; progress(true); };
+  cnv.addEventListener('pointerup', up);
+  cnv.addEventListener('pointercancel', up);
+  cnv.addEventListener('pointerleave', up);
+  cnv.addEventListener('touchmove', function(e){ e.preventDefault(); }, { passive:false });
+  if(!window.PointerEvent){
+    cnv.addEventListener('mousedown', function(e){ if(scratchingDone) return; scratching = true; lastPt = null; eraseTo(posOf(e)); progress(true); });
+    cnv.addEventListener('mousemove', function(e){ if(!scratching || scratchingDone) return; eraseTo(posOf(e)); progress(false); });
+    window.addEventListener('mouseup', function(){ scratching = false; lastPt = null; });
+    cnv.addEventListener('touchstart', function(e){ if(scratchingDone) return; scratching = true; lastPt = null; eraseTo(posOf(e.touches[0])); progress(true); e.preventDefault(); }, { passive:false });
+    cnv.addEventListener('touchmove', function(e){ if(!scratching || scratchingDone) return; eraseTo(posOf(e.touches[0])); progress(false); e.preventDefault(); }, { passive:false });
+    cnv.addEventListener('touchend', function(){ scratching = false; lastPt = null; });
+  }
+}
+function ratioNow(){
+  try{
+    var w = cnv.width, h = cnv.height, step = Math.max(4, Math.round(8*dpr));
+    var data = ctx.getImageData(0, 0, w, h).data, total = 0, clear = 0;
+    for(var y=0; y<h; y+=step){
+      for(var x=0; x<w; x+=step){ total++; if(data[(y*w + x)*4 + 3] < 96) clear++; }
+    }
+    return total ? clear/total : 0;
+  }catch(err){ return lastRatio; }
+}
+function progress(force){
+  if(scratchingDone || !cnv) return;
+  var now = Date.now();
+  if(!force && now - measureAt < 140) return;
+  measureAt = now;
+  lastRatio = ratioNow();
+  byId('scrBar').style.width = Math.min(100, Math.round(lastRatio*100)) + '%';
+  byId('scrPct').textContent = Math.round(lastRatio*100) + '%';
+  if(lastRatio >= AUTO_REVEAL) revealAll(true);
+}
+function revealAll(auto){
+  if(scratchingDone) return;
+  scratchingDone = true; scratching = false;
+  cnv.style.transition = 'opacity .4s';
+  cnv.style.opacity = '0';
+  setTimeout(function(){ if(cnv) cnv.style.pointerEvents = 'none'; }, 400);
+  byId('scrBar').style.width = '100%';
+  byId('scrPct').textContent = auto ? '已自动揭晓' : '已全部刮开';
+  byId('scrAll').disabled = true;
+  /* 第 2 段：揭晓展示动画；有奖再接第 3 段中奖动画，最后才出结果面板 */
+  var prize = cur.ticket.prize;
+  settle(cur.t, cur.ticket);
+  fxMark('reveal');
+  fxSweep(); fxFlip();
+  if(prize > 0){
+    setTimeout(function(){
+      fxWin(prize);
+      var box = byId('resBox'); if(box) box.classList.add('jackpot');
+      var big = byId('resBig');
+      if(big){ big.classList.add('pop'); countUpTo(big, prize, 900); }
+      showResult();
+    }, 820);
+  } else {
+    setTimeout(showResult, 900);
+  }
+}
+function showResult(){
+  var el = byId('scrResult');
+  el.classList.remove('hidden');
+  try{ el.scrollIntoView({ behavior:'smooth', block:'nearest' }); }catch(e){}
+}
+
+/* ---------- 买票 / 结算 ---------- */
+function openScratch(t, ticket){
+  cur = { t:t, ticket: ticket || newTicket(t) };
+  scratchingDone = false; lastRatio = 0; lastPt = null;
+  byId('scrName').textContent = t.name;
+  byId('scrMeta').textContent = t.price + ' 金币 / 张 · 封顶 ' + fmt(t.cap);
+  applyTheme(t);
+  byId('tkNm').textContent = t.name;
+  byId('tkSub').textContent = t.price + ' 元票 · 中奖率 ' + pct(t.win,0);
+  byId('tkMax').textContent = '封顶 ' + fmt(t.cap);
+  byId('scrBar').style.width = '0%';
+  byId('scrPct').textContent = '0%';
+  byId('scrAll').disabled = false;
+  byId('scrResult').classList.add('hidden');
+  parts = []; fxLog.length = 0; FX_MODE = 'scratch'; jackpotOn = false;
+  var rb = document.querySelector('#scrResult .resbox'); if(rb) rb.classList.remove('jackpot');
+  byId('resBig').classList.remove('pop');
+  byId('tkGrid').classList.remove('revealing');
+  byId('ovScratch').classList.add('on');
+  applyTheme(t);
+  layoutTicket();
+  syncCoinChip();
+}
+function applyTheme(t){
+  var ov = byId('ovScratch'), tk = document.querySelector('#ovScratch .ticket');
+  ov.className = 'overlay theme-' + t.th.key + (ov.classList.contains('on') ? ' on' : '');
+  ov.style.setProperty('--t-main', t.th.main);
+  ov.style.setProperty('--t-sub', t.th.sub);
+  ov.style.setProperty('--t-glow', t.th.glow);
+  byId('scrRank').textContent = t.th.rank + ' ' + starsOf(t.th.stars);
+  byId('tkRank').textContent = t.th.rank + ' ' + starsOf(t.th.stars);
+  if(tk) tk.className = 'ticket pat-' + t.th.pat + ' rank-' + t.th.key;
+}
+function buy(t){
+  if(S.coins < t.price){ toast('金币不足，可以点顶部的免费领币'); return; }
+  S.coins -= t.price;
+  S.stats.tickets += 1;
+  S.stats.spent += t.price;
+  var ts = typeStat(t.id); ts.count += 1; ts.spent += t.price;
+  var ticket = FORCE_CELLS ? ticketWith(FORCE_CELLS, t) : newTicket(t);
+  S.pending = ticket;
+  save(); renderAll();
+  openScratch(t, ticket);
+}
+function settle(t, ticket){
+  var prize = ticket.prize;
+  var maxCell = 0, nonzero = 0;
+  for(var i=0;i<9;i++){ if(ticket.cells[i] > maxCell) maxCell = ticket.cells[i]; if(ticket.cells[i] > 0) nonzero++; }
+  var st = S.stats, ts = typeStat(t.id), bi = bandOf(t, prize);
+  S.pending = null;
+  if(prize > 0){
+    S.coins += prize; st.won += prize; ts.won += prize;
+    if(prize > st.maxWin) st.maxWin = prize;
+    if(prize > ts.maxWin) ts.maxWin = prize;
+    st.streak = 0;
+    if(bi >= 0){ var b = bandsOf(t.id); b[String(bi)] = (b[String(bi)] || 0) + 1; }
+  }else{
+    st.streak += 1;
+    if(st.streak > st.bestStreak) st.bestStreak = st.streak;
+  }
+  save();
+  renderAll();
+  var win = prize > 0;
+  byId('resTitle').textContent = (win ? '恭喜中奖 · ' : '本张未中 · ') + t.name + ' · ' + t.th.rank;
+  byId('resBig').textContent = win ? ('+' + fmt(prize) + ' 金币') : '谢谢惠顾';
+  byId('resBig').className = 'big ' + (win ? 'win' : 'lose');
+  byId('resBox').className = 'resbox ' + (win ? 'winbox' : 'losebox') + ' rank-' + t.th.key;
+  var net = prize - t.price;
+  byId('resDesc').textContent = win
+    ? ('九格相加 ' + fmt(prize) + ' 金币 · ' + nonzero + ' 格有奖 · 净赚 ' + fmt(net) + ' · 图鉴 '
+       + collectedOf(t.id) + '/' + t.bands.length + (bi >= 0 ? '（' + bandLabel(t, bi) + ' 已中 ' + bandCount(t.id, bi) + ' 次）' : ''))
+    : ('九格全空 · 少拿 ' + fmt(t.price) + ' 金币 · 连续不中 ' + st.streak + ' 张 · 图鉴 ' + collectedOf(t.id) + '/' + t.bands.length);
+  byId('resBar').style.width = Math.min(100, Math.round(prize / t.cap * 100)) + '%';
+  byId('resAgain').textContent = S.coins >= t.price ? ('再买一张（' + t.price + ' 金币）') : '金币不足，去领币';
+}
+function closeScratch(){
+  byId('ovScratch').classList.remove('on');
+  cur = null; cnv = null; ctx = null;
+}
+
+/* ---------- 顶部 / 交互 ---------- */
+var toastTimer = null;
+function toast(msg){
+  var el = byId('toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('on'); }, 1800);
+}
+function claimFree(){
+  var left = S.lastFree + FREE_CD - Date.now();
+  if(left > 0){ toast('还要等 ' + Math.ceil(left/1000) + ' 秒才能再领'); return; }
+  S.lastFree = Date.now();
+  S.coins += FREE_COINS;
+  save(); renderAll();
+  toast('领到 ' + FREE_COINS + ' 金币');
+}
+function goto(tab){
+  var views = ['shop','book','stats','rules'];
+  views.forEach(function(v){
+    var el = byId('view-' + v);
+    if(el) el.classList.toggle('on', v === tab);
+  });
+  var btns = document.querySelectorAll('.tabbar button');
+  for(var i=0;i<btns.length;i++) btns[i].classList.toggle('on', btns[i].getAttribute('data-tab') === tab);
+  window.scrollTo(0, 0);
+}
+function resetAll(){
+  var ok = true;
+  try{ ok = window.confirm('清空金币、统计与图鉴，回到初始 10 金币？'); }catch(e){}
+  if(!ok) return;
+  S = blank();
+  try{ localStorage.removeItem(KEY); }catch(e){}
+  save(); renderAll(); toast('已重新开始');
+}
+/* 加入交流群：先试着用 mqqapi 拉起 QQ / TIM，900ms 内页面没进后台就用网页链接打开 */
+function openGroup(){
+  var url = 'https://9lnk.io/0sNI';
+  var went = false;
+  function onVis(){ if(document.hidden || document.visibilityState === 'hidden') went = true; }
+  document.addEventListener('visibilitychange', onVis);
+  toast('正在尝试打开 QQ / TIM…');
+  try{ window.location.href = 'mqqapi://forward?src_type=web'; }catch(e){}
+  setTimeout(function(){
+    document.removeEventListener('visibilitychange', onVis);
+    if(went || document.hidden) return;
+    var w = null;
+    try{ w = window.open(url, '_blank'); }catch(e){ w = null; }
+    if(!w){ try{ window.location.href = url; }catch(e2){} }
+  }, 900);
+}
+function bindUI(){
+  byId('freeBtn').addEventListener('click', claimFree);
+  byId('scrExit').addEventListener('click', function(){ if(confirmLeave()) closeScratch(); });
+  byId('scrAll').addEventListener('click', function(){ revealAll(false); });
+  byId('resBack').addEventListener('click', function(){ closeScratch(); goto('shop'); });
+  byId('resAgain').addEventListener('click', function(){
+    var t = cur ? cur.t : null;
+    if(!t) return;
+    if(S.coins < t.price){ toast('金币不足，可以点顶部的免费领币'); return; }
+    closeScratch(); buy(t);
+  });
+  byId('joinBtn').addEventListener('click', openGroup);
+  document.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('[data-buy]') : null;
+    if(b){ buy(getT(b.getAttribute('data-buy'))); return; }
+    var tb = e.target.closest ? e.target.closest('[data-tab]') : null;
+    if(tb) goto(tb.getAttribute('data-tab'));
+  });
+  window.addEventListener('resize', function(){ if(cur && cnv) layoutTicket(); });
+  setInterval(function(){ renderTop(); }, 1000);
+}
+function confirmLeave(){
+  if(!cur || scratchingDone) return true;
+  try{ return window.confirm('这张票还没刮完，返回后可以再回来接着刮（进度会重置为未刮）。确定返回？'); }catch(e){ return true; }
+}
+
+/* ================= 仿真接口（自证数值用，不影响游戏流程） ================= */
+function runMC(typeId, n){
+  var t = getT(typeId);
+  var sum = 0, sum2 = 0, wins = 0, mism = 0, capHit = 0;
+  var bh = new Array(t.bands.length); for(var b=0;b<bh.length;b++) bh[b] = 0;
+  for(var i=0;i<n;i++){
+    var tk = newTicket(t), s = 0, k;
+    for(k=0;k<9;k++) s += tk.cells[k];
+    var expect = Math.min(s, t.cap);
+    if(tk.prize !== expect) mism++;
+    if(tk.prize >= t.cap) capHit++;
+    sum += tk.prize; sum2 += tk.prize*tk.prize;
+    if(tk.prize > 0){ wins++; var bi = bandOf(t, tk.prize); if(bi >= 0) bh[bi]++; }
+  }
+  var mean = sum/n, varr = Math.max(0, sum2/n - mean*mean), se = Math.sqrt(varr/n);
+  var bandP = []; for(var j=0;j<bh.length;j++) bandP.push(bh[j]/n);
+  return { id:t.id, name:t.name, price:t.price, cap:t.cap, n:n,
+    win:wins/n, winTarget:t.win, winDiffPct:(wins/n - t.win)*100,
+    avgWin: wins ? mean/(wins/n) : 0, avgWinTarget: avgWinOf(t),
+    rtp: mean/t.price, rtpTarget: 1, rtpDiffPct: (mean/t.price - 1)*100,
+    netLoss: t.price - mean, se:se, seRtpPct: se/t.price*100, ci95: 1.96*se/t.price*100,
+    capHit: capHit/n, bands: bandP, mismatch: mism };
+}
+/* 降方差口径：把每格金额「非零概率里最上面的 2%」那一段按精确期望计入，
+   其余照常抽样。尾段是返奖率方差的主要来源，去掉后 20 万张的返奖率估计误差降到 0.1 个百分点级。 */
+function vcellProb(t, v){ return (1-cellZeroProb(t)) * (cellCdf(t)[v-1] - (v>1?cellCdf(t)[v-2]:0)); }
+function vrcut(t, mass){
+  var tot = 0, i;
+  for(i=1;i<=t.m;i++) tot += vcellProb(t, i);
+  for(i=t.m;i>=2;i--){
+    tot -= vcellProb(t, i);
+    if(tot <= mass) return i;
+  }
+  return 2;
+}
+function runMCVR(typeId, n, mass){
+  var t = getT(typeId), i;
+  var cut = vrcut(t, mass === undefined ? 0.02*(1-cellZeroProb(t)) : mass);
+  var q = cellZeroProb(t), pTail = 0, tailEV = 0;
+  for(i=cut;i<=t.m;i++){ var pp = vcellProb(t, i); pTail += pp; tailEV += i*pp; }
+  var pSmall = 1 - q - pTail;
+  var w = [], acc = 0;
+  for(i=1;i<cut;i++){ acc += vcellProb(t, i)/pSmall; w.push(acc); }
+  if(w.length) w[w.length-1] = 1;
+  var sum = 0, sum2 = 0, wins = 0, capHit = 0;
+  for(var k=0;k<n;k++){
+    var s = 0;
+    for(var c=0;c<9;c++){
+      var u = Math.random();
+      if(u >= q + pSmall) continue;          /* 落进高位尾巴：按解析期望计入 */
+      if(u < q) continue;                    /* 空格 */
+      var v = (u - q)/pSmall;                /* 小额段内的条件均匀数 */
+      if(!w.length) continue;
+      var lo = 0, hi = w.length-1;
+      while(lo < hi){ var mid = (lo+hi)>>1; if(v < w[mid]) hi = mid; else lo = mid+1; }
+      s += lo + 1;
+    }
+    s += 9 * tailEV;
+    if(s > t.cap) s = t.cap;
+    sum += s; sum2 += s*s;
+    if(s > 0) wins++;
+    if(s >= t.cap) capHit++;
+  }
+  var mean = sum/n, varr = Math.max(0, sum2/n - mean*mean), se = Math.sqrt(varr/n);
+  return { id:t.id, name:t.name, price:t.price, n:n, cut:cut, pTail:pTail,
+    win:wins/n, avgWin: wins ? mean/(wins/n) : 0, ev:mean, rtp:mean/t.price,
+    rtpDiffPct:(mean/t.price - 1)*100, netLoss:t.price - mean,
+    se:se, seRtpPct: se/t.price*100, ci95: 1.96*se/t.price*100, capHit:capHit/n };
+}
+window.SCRATCH_SIM = {
+  version:'7.0', tickets:TICKETS, distStats:DIST_STATS,
+  fx:function(){ var kinds = {}; parts.forEach(function(p){ kinds[p.k] = (kinds[p.k]||0)+1; });
+    return { mode:FX_MODE, log:fxLog.slice(), parts:parts.length, kinds:kinds,
+      sweep: !!document.querySelector('.ticket .sweep'),
+      flip: byId('tkGrid').classList.contains('revealing'),
+      pop: byId('resBig').classList.contains('pop'),
+      jackpot: !!document.querySelector('#scrResult .resbox.jackpot'),
+      resultShown: !byId('scrResult').classList.contains('hidden') }; },
+  forceCells:function(arr){ FORCE_CELLS = arr || null; return !!FORCE_CELLS; },
+  theme:function(id){ var t = getT(id); return t.th; },
+  topProbe:function(){ var chip = byId('ovCoin'), num = byId('ovCoinNum'), exit = byId('scrExit'),
+      row = document.querySelector('#ovScratch .ovtop'), cs = function(el,k){ return el ? getComputedStyle(el).getPropertyValue(k).trim() : ''; };
+    var r = exit.getBoundingClientRect(), rr = row.getBoundingClientRect(), cr = chip.getBoundingClientRect();
+    return { text:num.textContent, coins:S.coins, pageText:byId('coinNum').textContent,
+      chipClass:chip.className, numClass:num.className, color:cs(num,'color'), pageRoll:byId('coinNum').className,
+      anim:cs(num,'animation-name'), rowH:Math.round(rr.height), chipW:Math.round(cr.width), chipVisible:cr.width>0&&cr.height>0,
+      exitRight:Math.round(r.right), vw:window.innerWidth, rowRight:Math.round(rr.right), rowLeft:Math.round(rr.left),
+      over:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+      wrapOver:(function(){var w=document.querySelector('.ovwrap');return w.scrollWidth-w.clientWidth;})() }; },
+  themeProbe:function(){ var ov = byId('ovScratch'), tk = document.querySelector('#ovScratch .ticket'),
+      box = byId('resBox'), big = byId('resBig'), desc = byId('resDesc'), again = byId('resAgain'), bar = byId('resBar');
+    var cs = function(el, k){ return el ? getComputedStyle(el).getPropertyValue(k).trim() : ''; };
+    return { ov:ov.className, tk:tk ? tk.className : '', main:cs(ov,'--t-main'), sub:cs(ov,'--t-sub'),
+      tkBorder:cs(tk,'border-top-color'), tkBg:cs(tk,'background-image').slice(0,60),
+      rank:byId('tkRank').textContent, bigText:big.textContent, bigSize:cs(big,'font-size'), bigColor:cs(big,'color'),
+      bigShadow:cs(big,'text-shadow'), boxClass:box.className, boxBorder:cs(box,'border-top-color'), boxStyle:cs(box,'border-top-style'),
+      boxBg:cs(box,'background-image').slice(0,50), descSize:cs(desc,'font-size'), descColor:cs(desc,'color'),
+      againBg:cs(again,'background-image').slice(0,80), barBg:cs(bar,'background-image').slice(0,60) }; },
+  newTicket:newTicket, drawCell:drawCell, cellMean:function(id){ var t=getT(id), c=cellCdf(t), s=0;
+    for(var v=1;v<=t.m;v++){ var p = (v===1?c[0]:c[v-1]-c[v-2]); s += v*p; } return s; },
+  zeroProb:cellZeroProb, bandOf:bandOf, bandLabel:bandLabel,
+  evOf:evOf, winRateOf:winRateOf, avgWinOf:avgWinOf,
+  monteCarlo:runMC, monteCarloVR:runMCVR, boardCheck:function(id,n){ var r = runMC(id,n); return { id:id, n:n, prizeMismatch:r.mismatch }; },
+  state:function(){ return JSON.parse(JSON.stringify(S)); }
+};
+
+/* ================= 启动 ================= */
+load();
+bindUI();
+renderAll();
+goto('shop');
+if(S.pending){
+  var pt = getT(S.pending.type);
+  openScratch(pt, S.pending);
+  toast('上次没刮完的票已经放回来了');
+}
+})();
+</script>
